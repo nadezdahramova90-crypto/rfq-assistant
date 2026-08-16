@@ -1,0 +1,356 @@
+{
+  "suppliers": [
+    {
+      "code": "FCW",
+      "name": "FCW",
+      "email": "procurement@fcw.com",
+      "cc": "manager@fcw.com",
+      "contact": "Ivan Petrov"
+    },
+    {
+      "code": "ZXH",
+      "name": "ZXH",
+      "email": "sales@zxh.com",
+      "cc": "",
+      "contact": "Li Wei"
+    },
+    {
+      "code": "GIT",
+      "name": "GIT",
+      "email": "rfq@git.com",
+      "cc": "",
+      "contact": "Chen Yang"
+    },
+    {
+      "code": "IQP",
+      "name": "IQP",
+      "email": "info@iqp.com",
+      "cc": "purchasing@iqp.com",
+      "contact": ""
+    },
+    {
+      "code": "YXD",
+      "name": "YXD",
+      "email": "yxd@yxd.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "XJY",
+      "name": "XJY",
+      "email": "xjy@xjy.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "BEN",
+      "name": "BEN",
+      "email": "ben@ben.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "DJA",
+      "name": "DJA",
+      "email": "dja@dja.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "JRE",
+      "name": "JRE",
+      "email": "jre@jre.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "CHY",
+      "name": "CHY",
+      "email": "chy@chy.com",
+      "cc": "",
+      "contact": ""
+    },
+    {
+      "code": "Santak",
+      "name": "Santak",
+      "email": "santak@santak.com",
+      "cc": "",
+      "contact": ""
+    }
+  ],
+  "rules": [
+    {
+      "id": 1,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Нет",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "FCW",
+        "ZXH",
+        "GIT"
+      ]
+    },
+    {
+      "id": 2,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Нет",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "FCW",
+        "ZXH",
+        "GIT"
+      ]
+    },
+    {
+      "id": 3,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (IPC3)",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 4,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (IPC3)",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 5,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (Solder mask 0.1)",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 6,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (Solder mask 0.1)",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 7,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Нет",
+      "thicknessMin": 1.5,
+      "thicknessMax": 1.5,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "FCW",
+        "GIT"
+      ]
+    },
+    {
+      "id": 8,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Нет",
+      "thicknessMin": 1.5,
+      "thicknessMax": 1.5,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "FCW",
+        "GIT"
+      ]
+    },
+    {
+      "id": 9,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (IPC3)",
+      "thicknessMin": 1.5,
+      "thicknessMax": 1.5,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 10,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Да (IPC3)",
+      "thicknessMin": 1.5,
+      "thicknessMax": 1.5,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 11,
+      "material": "FR4",
+      "minLayers": 2,
+      "maxLayers": 6,
+      "complexity": "Нет",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "NO",
+      "minArea": 3,
+      "supplierCodes": [
+        "FCW",
+        "ZXH",
+        "GIT"
+      ]
+    },
+    {
+      "id": 12,
+      "material": "FR4",
+      "minLayers": 7,
+      "maxLayers": 12,
+      "complexity": "Нет",
+      "thicknessMin": 1.2,
+      "thicknessMax": 2,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "GIT",
+        "IQP",
+        "YXD"
+      ]
+    },
+    {
+      "id": 13,
+      "material": "AL",
+      "minLayers": 1,
+      "maxLayers": 1,
+      "complexity": "Нет",
+      "thicknessMin": 0,
+      "thicknessMax": 10,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "XJY",
+        "BEN",
+        "DJA"
+      ]
+    },
+    {
+      "id": 14,
+      "material": "AL",
+      "minLayers": 1,
+      "maxLayers": 1,
+      "complexity": "Нет",
+      "thicknessMin": 0,
+      "thicknessMax": 10,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "XJY",
+        "BEN",
+        "DJA"
+      ]
+    },
+    {
+      "id": 15,
+      "material": "FR4",
+      "minLayers": 1,
+      "maxLayers": 1,
+      "complexity": "Нет",
+      "thicknessMin": 0,
+      "thicknessMax": 10,
+      "xout": "NO",
+      "minArea": 0,
+      "supplierCodes": [
+        "BEN",
+        "DJA"
+      ]
+    },
+    {
+      "id": 16,
+      "material": "FR4",
+      "minLayers": 1,
+      "maxLayers": 1,
+      "complexity": "Нет",
+      "thicknessMin": 0,
+      "thicknessMax": 10,
+      "xout": "YES",
+      "minArea": 0,
+      "supplierCodes": [
+        "BEN",
+        "DJA"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "type": "warning",
+      "condition": "Тип заказа = Повторный",
+      "action": "Показать предупреждение",
+      "explanation": "Проверьте ERP и сравните цену с предыдущим заказом"
+    },
+    {
+      "type": "warning",
+      "condition": "Выбран поставщик XJY",
+      "action": "Показать предупреждение",
+      "explanation": "Добавьте +5 дней к сроку (Lead Time) для XJY",
+      "supplierCode": "XJY"
+    },
+    {
+      "type": "email_insert",
+      "condition": "Тип заказа = Новый",
+      "action": "Добавить в письмо текст",
+      "explanation": "Для нового заказа просим учесть, что мы закладываем +3 дня на подготовку"
+    }
+  ]
+}

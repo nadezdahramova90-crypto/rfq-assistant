@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
-import { ALL_SUPPLIER_CODES, CONTACTS } from '../lib/supplierMatcher'
+import { ALL_SUPPLIER_CODES } from '../lib/supplierMatcher'
 
 /**
  * Шаг 4: Выбор поставщиков.
@@ -94,7 +94,7 @@ export default function SuppliersList() {
           </thead>
           <tbody>
             {displayItems.map((item) => {
-              const contact = CONTACTS[item.code as keyof typeof CONTACTS]
+              const supplierInfo = allSuppliers.find((s) => s.code === item.code)
               const checked = selectedCodes.includes(item.code)
               const feat = getFeature(item.code)
               return (
@@ -119,7 +119,7 @@ export default function SuppliersList() {
                   </td>
                   <td className="py-2.5 pr-4 font-medium text-[#0f172a]">{item.code}</td>
                   <td className="py-2.5 pr-4 text-gray-400 hidden sm:table-cell">
-                    {contact?.email || '—'}
+                    {supplierInfo?.email || '—'}
                   </td>
                   <td className="py-2.5 text-xs">
                     {feat ? (

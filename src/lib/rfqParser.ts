@@ -3,7 +3,8 @@ import type { RFQParams } from './types'
 
 /**
  * Парсит загруженный .xlsx-файл RFQ и извлекает ключевые параметры.
- * Поиск ведётся по ключевым словам в ячейках (регистронезависимо).
+ * Поддерживает формат листа «RFQ» (метка в колонке A, значение в C)
+ * и резервный поиск по ключевым словам по всем ячейкам.
  */
 export function parseRFQFile(file: File): Promise<RFQParams> {
   return new Promise((resolve, reject) => {
@@ -13,18 +14,7 @@ export function parseRFQFile(file: File): Promise<RFQParams> {
       try {
         const data = new Uint8Array(e.target!.result as ArrayBuffer)
         const workbook = XLSX.read(data, { type: 'array' })
-
-        // Берём первый лист
-        const sheetName = workbook.SheetNames[0]
-        const sheet = workbook.Sheets[sheetName]
-
-        // Преобразуем в массив массивов для удобного поиска
-        const rows: (string | number | undefined)[][] = XLSX.utils.sheet_to_json(sheet, {
-          header: 1,
-          defval: '',
-        })
-
-        const params = extractParams(rows, file.name)
+        const params = parseRFQWorkbook(workbook, file.name)
         resolve(params)
       } catch (err) {
         reject(new Error(`Ошибка парсинга файла: ${(err as Error).message}`))
@@ -36,174 +26,252 @@ export function parseRFQFile(file: File): Promise<RFQParams> {
   })
 }
 
-/**
- * Основная логика извлечения параметров из массива строк Excel.
- */
-function extractParams(rows: (string | number | undefined)[][], fileName: string): RFQParams {
-  // Значения по умолчанию
-  let material = 'FR4'
-  let layers = 2
-  let thickness = 1.6
-  let isComplex = false
-  let area = 0
-  let xOut = false
-  let orderType: 'new' | 'repeat' = 'new'
-  let orderNumber = ''
-  const notesParts: string[] = []
+/** Парсинг из workbook (для тестов и Node.js) */
+export function parseRFQWorkbook(workbook: XLSX.WorkBook, fileName: string): RFQParams {
+  const sheet = findRfqSheet(workbook)
+  if (!sheet) {
+    throw new Error('Не найден лист RFQ. Проверьте структуру файла.')
+  }
 
-  for (let r = 0; r < rows.length; r++) {
-    const row = rows[r]
-    const rowText = row
-      .filter((c) => c !== undefined && c !== '')
-      .map((c) => String(c).trim())
-      .join(' ')
+  const rows: (string | number | undefined)[][] = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    defval: '',
+  })
 
-    // Пропускаем пустые строки
-    if (!rowText) continue
+  const fields = buildFieldMap(rows)
+  return extractParamsFromFields(fields, rows, fileName)
+}
 
-    const cells = row.map((c) => String(c ?? '').trim())
+function findRfqSheet(workbook: XLSX.WorkBook): XLSX.WorkSheet | null {
+  const idx = workbook.SheetNames.findIndex((n) => n.trim().toLowerCase() === 'rfq')
+  if (idx !== -1) return workbook.Sheets[workbook.SheetNames[idx]]
+  return workbook.Sheets[workbook.SheetNames[0]] ?? null
+}
 
-    // --- Тип заказа / номер заказа ---
-    for (const cell of cells) {
-      const lower = cell.toLowerCase()
-      if (/заказ\s*(№|номер|number)/i.test(cell) || /order\s*(№|#|number)/i.test(cell)) {
-        // Ищем номер в этой же ячейке или соседней
-        const numMatch = cell.match(/[A-Za-z0-9\-_/]{3,}/)
-        if (numMatch) orderNumber = numMatch[0]
-      }
-      if (/\bnew\b/i.test(cell) && !/review/i.test(cell)) {
-        orderType = 'new'
-      }
-      if (/\brepeat\b/i.test(cell) || /повтор/i.test(cell) || /re-order/i.test(cell)) {
-        orderType = 'repeat'
-      }
-    }
+/** Карта «нормализованная метка → значение» из колонок A/B и C */
+function buildFieldMap(rows: (string | number | undefined)[][]): Map<string, string> {
+  const map = new Map<string, string>()
 
-    // --- Материал ---
-    const materialKeywords = ['fr4', 'fr-4', 'fr_4', 'aluminium', 'алюминий', 'aluminum', '铝']
-    for (const cell of cells) {
-      const lower = cell.toLowerCase()
-      if (materialKeywords.some((kw) => lower.includes(kw))) {
-        if (lower.includes('aluminium') || lower.includes('алюминий') || lower.includes('aluminum')) {
-          material = 'алюминий'
-        } else if (lower.includes('fr4') || lower.includes('fr-4') || lower.includes('fr_4')) {
-          material = 'FR4'
-        }
-        // берём значение из соседней ячейки для более точного материала
-        const idx = cells.indexOf(cell)
-        if (idx + 1 < cells.length && cells[idx + 1]) {
-          // соседняя ячейка может уточнять
-        }
-      }
-    }
+  for (const row of rows) {
+    const label = normalizeLabel(String(row[0] ?? ''))
+    if (!label) continue
 
-    // --- Слои ---
-    const layerKeywords = ['layers', 'layer', 'слоёв', 'слоев', 'слоя', 'слой']
-    for (let c = 0; c < cells.length; c++) {
-      const lower = cells[c].toLowerCase()
-      if (layerKeywords.some((kw) => lower.includes(kw))) {
-        // ищем число в текущей или следующей ячейке
-        const num = extractNumber(cells[c]) || (c + 1 < cells.length ? extractNumber(cells[c + 1]) : 0)
-        if (num && num >= 1 && num <= 64) {
-          layers = num
-        }
-      }
-    }
+    const valueFromC = stringifyCell(row[2])
+    const valueFromB = stringifyCell(row[1])
 
-    // --- Толщина (Board thickness) ---
-    const thicknessKeywords = ['board thickness', 'thickness', 'толщина', 'толщин']
-    for (let c = 0; c < cells.length; c++) {
-      const lower = cells[c].toLowerCase()
-      if (thicknessKeywords.some((kw) => lower.includes(kw))) {
-        const num = extractNumber(cells[c]) || (c + 1 < cells.length ? extractNumber(cells[c + 1]) : 0)
-        if (num && num > 0 && num < 10) {
-          thickness = num
-        }
-      }
-    }
-
-    // --- Площадь (Total area) ---
-    const areaKeywords = ['total area', 'area', 'площадь', 'sqm', 'm²', 'm2', 'кв.м', 'кв. м']
-    for (let c = 0; c < cells.length; c++) {
-      const lower = cells[c].toLowerCase()
-      if (areaKeywords.some((kw) => lower.includes(kw))) {
-        const num = extractNumber(cells[c]) || (c + 1 < cells.length ? extractNumber(cells[c + 1]) : 0)
-        if (num && num > 0 && num < 100) {
-          area = Math.round(num * 100) / 100
-        }
-      }
-    }
-
-    // --- X-Out ---
-    const xoutKeywords = ['x-out', 'xout', 'x out', 'x. out']
-    for (const cell of cells) {
-      const lower = cell.toLowerCase()
-      if (xoutKeywords.some((kw) => lower.includes(kw))) {
-        if (lower.includes('yes') || lower.includes('y') || lower.includes('да') || lower.includes('1') || lower.includes('true')) {
-          xOut = true
-        } else if (lower.includes('no') || lower.includes('n') || lower.includes('нет') || lower.includes('0') || lower.includes('false')) {
-          xOut = false
-        }
-      }
-    }
-
-    // --- Сложность (Notes) ---
-    const notesKeywords = ['notes', 'note', 'примечание', 'remark', 'comment']
-    for (const cell of cells) {
-      const lower = cell.toLowerCase()
-      if (notesKeywords.some((kw) => lower.includes(kw))) {
-        // Это строка с заголовком Notes — собираем следующие строки или значение
-        const cellIdx = cells.indexOf(cell)
-        if (cellIdx + 1 < cells.length && cells[cellIdx + 1]) {
-          notesParts.push(cells[cellIdx + 1])
-        }
-        // Также ищем ключевые слова в самой ячейке
-        if (lower.includes('ipc class 3') || lower.includes('ipc3') || lower.includes('min solder mask') || lower.includes('узкая маска') || lower.includes('solder mask 0.1')) {
-          isComplex = true
-        }
-      }
-    }
-
-    // --- Сложность: сканируем все ячейки на ключевые фразы ---
-    for (const cell of cells) {
-      const lower = cell.toLowerCase()
-      if (
-        lower.includes('ipc class 3') ||
-        lower.includes('ipc3') ||
-        lower.includes('class 3') ||
-        lower.includes('min solder mask') ||
-        lower.includes('solder mask 0.1') ||
-        lower.includes('узкая маска') ||
-        lower.includes('class iii')
-      ) {
-        isComplex = true
-      }
+    // Значение чаще в колонке C; для первой строки (номер RFQ) — в B
+    const value = valueFromC || (label.includes('rfq') ? valueFromB : '')
+    if (value) {
+      map.set(label, value)
     }
   }
 
-  // Если Notes не были найдены, собираем всё как raw
-  const notesRaw = notesParts.join('; ') || rows.map((r) => r.join(' ')).join('\n').slice(0, 500)
+  return map
+}
+
+function normalizeLabel(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/:$/, '')
+}
+
+function stringifyCell(cell: string | number | undefined): string {
+  if (cell === undefined || cell === null || cell === '') return ''
+  return String(cell).trim()
+}
+
+function getField(map: Map<string, string>, ...aliases: string[]): string {
+  for (const alias of aliases) {
+    const key = normalizeLabel(alias)
+    if (map.has(key)) return map.get(key)!
+  }
+  // Частичное совпадение
+  for (const alias of aliases) {
+    const needle = normalizeLabel(alias)
+    for (const [k, v] of map) {
+      if (k.includes(needle) || needle.includes(k)) return v
+    }
+  }
+  return ''
+}
+
+function extractParamsFromFields(
+  fields: Map<string, string>,
+  rows: (string | number | undefined)[][],
+  fileName: string,
+): RFQParams {
+  const rfqNumber = getField(fields, 'RFQ for Supplier #', 'RFQ for Supplier')
+  const repeated = getField(fields, 'Repeated', 'Repeated:').toLowerCase()
+  const pcbMaterial = getField(fields, 'PCB material')
+  const layersRaw = getField(fields, 'Qty of layers', "Q'ty of layers")
+  const thicknessRaw = getField(fields, 'Finished PCB thickness (mm)', 'Finished PCB thickness')
+  const totalAreaSqM = getField(fields, 'Total area (sq. m)', 'Total area sq. m')
+  const pcbAreaSqM = getField(fields, 'PCB area (sq. m)')
+  const xOutRaw = getField(fields, 'X-Out', 'X Out')
+  const note = getField(fields, 'Note')
+  const fileLabel = getField(fields, 'File name')
+
+  const orderType = parseOrderType(repeated)
+  const previousOrderNumber = isPreviousOrderRef(repeated) ? repeated.trim() : ''
+
+  const layers = parseInt(layersRaw) || fallbackScanNumber(rows, ['qty of layers', 'layers', 'сло']) || 2
+  const thickness =
+    parseFloat(thicknessRaw.replace(',', '.')) ||
+    fallbackScanNumber(rows, ['finished pcb thickness', 'board thickness', 'толщин']) ||
+    1.6
+
+  let area =
+    parseFloat(totalAreaSqM.replace(',', '.')) ||
+    parseFloat(pcbAreaSqM.replace(',', '.')) ||
+    fallbackScanNumber(rows, ['total area (sq. m)', 'total area', 'площад']) ||
+    0
+
+  area = Math.round(area * 10000) / 10000
+
+  const xOut = parseXOut(xOutRaw) ?? fallbackScanXOut(rows)
+
+  const notesParts = [
+    rfqNumber ? `RFQ: ${rfqNumber}` : '',
+    previousOrderNumber ? `Повтор заказа: ${previousOrderNumber}` : '',
+    note,
+    fileLabel,
+  ].filter(Boolean)
+  const notesRaw = notesParts.join('; ') || collectNotesFromRows(rows)
+  const isComplex = detectComplexity(notesRaw, rows)
 
   return {
     fileName,
     orderType,
-    material,
-    layers,
+    material: normalizeMaterial(pcbMaterial, rows),
+    layers: clampLayers(layers),
     thickness,
     isComplex,
     area,
     xOut,
     notesRaw,
-    orderNumber,
+    orderNumber:
+      orderType === 'repeat' && previousOrderNumber
+        ? previousOrderNumber
+        : rfqNumber || extractOrderFromFileName(fileName),
   }
 }
 
-/** Извлекает число из строки (первое встреченное) */
-function extractNumber(text: string): number | null {
-  const match = text.match(/(\d+[.,]?\d*)/)
-  if (match) {
-    const num = parseFloat(match[1].replace(',', '.'))
-    return isNaN(num) ? null : num
+/** Повторный заказ: в поле Repeated указан номер предыдущего заказа (PE...) */
+function isPreviousOrderRef(value: string): boolean {
+  return /^PE\d[\w-]*/i.test(value.trim())
+}
+
+function parseOrderType(repeated: string): 'new' | 'repeat' {
+  const s = repeated.trim()
+  if (!s) return 'new'
+  if (/^new$/i.test(s) || /^no$/i.test(s)) return 'new'
+  if (isPreviousOrderRef(s)) return 'repeat'
+  if (/repeat|повтор|re-order|yes|да/i.test(s)) return 'repeat'
+  return 'new'
+}
+
+function normalizeMaterial(raw: string, rows: (string | number | undefined)[][]): string {
+  const s = raw.toLowerCase()
+  if (s.includes('ro4003') || s.includes('rogers') || s.includes('ro4350')) return 'Rogers'
+  if (/\bal\b/.test(s) || s.includes('alumin') || s.includes('алюмин')) return 'AL'
+  if (s.includes('hitg') || s.includes('high tg') || s.includes('tg150')) return 'FR4 High TG'
+  if (s.includes('fr-4') || s.includes('fr4') || s.includes('tg135') || s.includes('tg140')) {
+    return 'FR4'
+  }
+
+  const fallback = fallbackScanText(rows, ['pcb material', 'material', 'материал'])
+  if (fallback) return normalizeMaterial(fallback, [])
+
+  return 'FR4'
+}
+
+function parseXOut(raw: string): boolean | null {
+  const s = raw.toLowerCase().trim()
+  if (!s) return null
+  if (s === 'yes' || s === 'y' || s === 'да' || s === '1' || s === 'true') return true
+  if (s === 'no' || s === 'n' || s === 'нет' || s === '0' || s === 'false') return false
+  return null
+}
+
+function detectComplexity(notesRaw: string, rows: (string | number | undefined)[][]): boolean {
+  const text = (notesRaw + '\n' + rows.flat().join(' ')).toLowerCase()
+  return (
+    text.includes('ipc class 3') ||
+    text.includes('ipc3') ||
+    text.includes('class 3') ||
+    text.includes('class iii') ||
+    text.includes('min solder mask') ||
+    text.includes('solder mask 0.1') ||
+    text.includes('узкая маска')
+  )
+}
+
+function clampLayers(n: number): number {
+  const allowed = [1, 2, 4, 6, 8, 10, 12]
+  if (allowed.includes(n)) return n
+  return allowed.reduce((prev, cur) =>
+    Math.abs(cur - n) < Math.abs(prev - n) ? cur : prev,
+  )
+}
+
+function extractOrderFromFileName(fileName: string): string {
+  const base = fileName.replace(/\.xlsx?$/i, '')
+  const match = base.match(/PE\d+[A-Z0-9-]+/i)
+  return match?.[0] ?? base
+}
+
+function fallbackScanNumber(
+  rows: (string | number | undefined)[][],
+  keywords: string[],
+): number | null {
+  for (const row of rows) {
+    const label = normalizeLabel(String(row[0] ?? ''))
+    if (!keywords.some((kw) => label.includes(kw))) continue
+    const num = extractNumber(stringifyCell(row[2]) || stringifyCell(row[1]))
+    if (num !== null) return num
   }
   return null
+}
+
+function fallbackScanText(
+  rows: (string | number | undefined)[][],
+  keywords: string[],
+): string {
+  for (const row of rows) {
+    const label = normalizeLabel(String(row[0] ?? ''))
+    if (!keywords.some((kw) => label.includes(kw))) continue
+    const val = stringifyCell(row[2]) || stringifyCell(row[1])
+    if (val) return val
+  }
+  return ''
+}
+
+function fallbackScanXOut(rows: (string | number | undefined)[][]): boolean {
+  for (const row of rows) {
+    const label = normalizeLabel(String(row[0] ?? ''))
+    if (!label.includes('x-out') && !label.includes('x out')) continue
+    return parseXOut(stringifyCell(row[2]) || stringifyCell(row[1])) ?? false
+  }
+  return false
+}
+
+function collectNotesFromRows(rows: (string | number | undefined)[][]): string {
+  const parts: string[] = []
+  for (const row of rows) {
+    const label = normalizeLabel(String(row[0] ?? ''))
+    if (label.includes('note') || label.includes('remark') || label.includes('comment')) {
+      const val = stringifyCell(row[2]) || stringifyCell(row[1])
+      if (val) parts.push(val)
+    }
+  }
+  return parts.join('; ').slice(0, 500)
+}
+
+function extractNumber(text: string): number | null {
+  const match = text.match(/(\d+[.,]?\d*)/)
+  if (!match) return null
+  const num = parseFloat(match[1].replace(',', '.'))
+  return isNaN(num) ? null : num
 }

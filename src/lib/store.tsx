@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { RFQParams, RuleMatrix, Supplier, LogEntry, SendMode } from './types'
-import { matchSuppliers, ALL_SUPPLIERS, type MatchResultExtended } from './supplierMatcher'
+import { matchSuppliers, DEFAULT_MATRIX, type MatchResultExtended } from './supplierMatcher'
 
 /* ------------------------------------------------------- */
 /* Тип контекста */
@@ -52,9 +52,11 @@ interface AppState {
 const AppContext = createContext<AppState | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [matrix, setMatrixState] = useState<RuleMatrix | null>(null)
-  const [matrixFileName, setMatrixFileName] = useState('')
-  const [matrixStats, setMatrixStats] = useState('')
+  const [matrix, setMatrixState] = useState<RuleMatrix | null>(DEFAULT_MATRIX)
+  const [matrixFileName, setMatrixFileName] = useState('Матрица поставщиков и правила выбора.xlsx (встроенная)')
+  const [matrixStats, setMatrixStats] = useState(
+    `✅ Правила загружены. Найдено ${DEFAULT_MATRIX.rules.length} правил, ${DEFAULT_MATRIX.suppliers.length} поставщиков, ${DEFAULT_MATRIX.exceptions.length} исключений.`,
+  )
   const [matrixError, setMatrixError] = useState('')
   const [rfqFileName, setRfqFileName] = useState('')
   const [params, setParamsState] = useState<RFQParams | null>(null)
@@ -73,14 +75,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const allSuppliers: Supplier[] = matrix?.suppliers?.length
     ? matrix.suppliers
-    : ALL_SUPPLIERS
+    : DEFAULT_MATRIX.suppliers
 
   const setParams = (p: RFQParams | null) => {
     setParamsState(p)
     setEmailSubject(p ? `RFQ: ${p.fileName}` : '')
     setManualCodes([])
     if (p) {
-      const mr = matchSuppliers(p)
+      const mr = matchSuppliers(p, matrix)
       setMatchResultExt(mr)
       setSelectedCodes(mr.suppliers.map((s) => s.code))
     } else {
@@ -91,6 +93,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setMatrix = (m: RuleMatrix | null) => {
     setMatrixState(m)
+    // Пересчитать подбор, если уже есть параметры RFQ
+    if (params && m) {
+      const mr = matchSuppliers(params, m)
+      setMatchResultExt(mr)
+      setSelectedCodes(mr.suppliers.map((s) => s.code))
+    }
   }
 
   const addLog = (entry: LogEntry) => {

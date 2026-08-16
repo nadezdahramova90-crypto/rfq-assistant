@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
-import { CONTACTS } from '../lib/supplierMatcher'
-import type { LogEntry } from '../lib/types'
+import { getSupplierContact } from '../lib/supplierMatcher'
 
 export default function EmailSection() {
   const {
@@ -17,6 +16,7 @@ export default function EmailSection() {
     addLog,
     isProcessing,
     resetRfq,
+    matrix,
   } = useApp()
 
   const [statusMessage, setStatusMessage] = useState('')
@@ -67,7 +67,7 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
       return
     }
 
-    const missing = selectedCodes.filter((c) => !CONTACTS[c as keyof typeof CONTACTS]?.email)
+    const missing = selectedCodes.filter((c) => !getSupplierContact(c, matrix).email)
     if (missing.length > 0 && sendMode === 'smtp') {
       setStatusMessage(`⚠️ Для поставщика ${missing.join(', ')} не указан email. Проверьте файл правил.`)
       return
@@ -90,8 +90,8 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
     } else {
       const text = selectedCodes
         .map((code) => {
-          const contact = CONTACTS[code as keyof typeof CONTACTS]
-          return `Кому: ${contact?.email || '—'}\n${contact?.cc ? `Копия: ${contact.cc}\n` : ''}Тема: ${emailSubject}\n\n${finalBody}`
+          const contact = getSupplierContact(code, matrix)
+          return `Кому: ${contact.email || '—'}\n${contact.cc ? `Копия: ${contact.cc}\n` : ''}Тема: ${emailSubject}\n\n${finalBody}`
         })
         .join('\n\n---\n\n')
       navigator.clipboard.writeText(text).then(() => {

@@ -1,5 +1,7 @@
-const USERS_KEY = 'rfq_users'
-const SESSION_KEY = 'rfq_session'
+import { AUTH_SESSION_KEY, AUTH_USERS_KEY } from './appConfig'
+
+const USERS_KEY = AUTH_USERS_KEY
+const SESSION_KEY = AUTH_SESSION_KEY
 
 export interface StoredUser {
   id: string
@@ -49,6 +51,10 @@ function readUsers(): StoredUser[] {
 
 function writeUsers(users: StoredUser[]): void {
   localStorage.setItem(USERS_KEY, JSON.stringify(users))
+}
+
+export function hasRegisteredUsers(): boolean {
+  return readUsers().length > 0
 }
 
 export function getSession(): AuthSession | null {
@@ -120,6 +126,48 @@ export async function loginUser(email: string, password: string): Promise<AuthSe
   }
 
   return createSession(user)
+}
+
+export async function resetPassword(input: {
+  email: string
+  name: string
+  password: string
+}): Promise<AuthSession> {
+  const email = input.email.trim().toLowerCase()
+  const name = input.name.trim()
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('Введите корректный email')
+  }
+  if (name.length < 2) {
+    throw new Error('Введите имя, указанное при регистрации')
+  }
+  if (input.password.length < 6) {
+    throw new Error('Пароль должен быть не короче 6 символов')
+  }
+
+  const users = readUsers()
+  const index = users.findIndex((u) => u.email === email)
+  if (index === -1) {
+    throw new Error('Пользователь с таким email не найден')
+  }
+
+  const user = users[index]
+  if (user.name.trim().toLowerCase() !== name.toLowerCase()) {
+    throw new Error('Email и имя не совпадают с данными регистрации')
+  }
+
+  const salt = randomSalt()
+  const passwordHash = await hashPassword(input.password, salt)
+  const updatedUser: StoredUser = {
+    ...user,
+    passwordHash,
+    salt,
+  }
+
+  users[index] = updatedUser
+  writeUsers(users)
+  return createSession(updatedUser)
 }
 
 function createSession(user: StoredUser): AuthSession {

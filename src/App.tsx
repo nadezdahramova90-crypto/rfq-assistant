@@ -1,5 +1,6 @@
 import { AppProvider, useSystemStatus } from './lib/store'
 import { AuthProvider, useAuth } from './lib/auth'
+import { APP_NAME } from './lib/appConfig'
 import FileUpload from './components/FileUpload'
 import ParametersPanel from './components/ParametersPanel'
 import SuppliersList from './components/SuppliersList'
@@ -14,7 +15,7 @@ function Header() {
   return (
     <header className="border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <h1 className="text-xl font-bold text-[#0f172a]">RFQ Assistant — Помощник закупщика</h1>
+        <h1 className="text-xl font-bold text-[#0f172a]">{APP_NAME}</h1>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="text-sm">{status.color}</span>
@@ -73,7 +74,7 @@ function MainApp() {
           <LogPanel />
         </main>
         <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-400">
-          Инструмент для внутреннего использования. RFQ-данные хранятся в памяти сессии.
+          {APP_NAME}. Данные закупок хранятся в памяти сессии, учётные записи — локально в браузере.
         </footer>
       </div>
     </AppProvider>
