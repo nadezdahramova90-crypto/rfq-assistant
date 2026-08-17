@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "generate-matrix": "node scripts/generate-matrix-json.mjs"
+    "generate-matrix": "node scripts/generate-matrix-json.mjs",
+    "test:mailto": "node scripts/test-mailto.mjs"
   },
   "dependencies": {
     "react": "19.2.8",
