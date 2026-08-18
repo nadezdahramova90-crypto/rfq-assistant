@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
 import { getSupplierContact } from '../lib/supplierMatcher'
-import { formatClipboardLetter } from '../lib/mailto'
+import { buildMailto, formatClipboardLetter } from '../lib/mailto'
 
 export default function EmailSection() {
   const {
@@ -25,6 +25,10 @@ export default function EmailSection() {
   const [lastSentData, setLastSentData] = useState<{
     suppliers: string; count: number; timestamp: string
   } | null>(null)
+  const [wizardActive, setWizardActive] = useState(false)
+  const [wizardIndex, setWizardIndex] = useState(0)
+  const [openedCodes, setOpenedCodes] = useState<string[]>([])
+  const [wizardCodes, setWizardCodes] = useState<string[]>([])
 
   const defaultBody = params
     ? `Уважаемые коллеги,
@@ -48,6 +52,16 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
     }
   }, [params?.fileName])
 
+  useEffect(() => {
+    setWizardActive(false)
+    setWizardIndex(0)
+    setOpenedCodes([])
+    setWizardCodes([])
+    setShowConfirmation(false)
+    setStatusMessage('')
+    setLastSentData(null)
+  }, [params?.fileName])
+
   const autoInserts: string[] = [...matchResultExt.emailInserts]
   if (!autoInserts.some((s) => s.includes('+5 дней')) && selectedCodes.includes('XJY')) {
     autoInserts.push('Для XJY просим учесть +5 дней на согласование.')
@@ -61,6 +75,31 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
     return body
   }
 
+  const currentCode = wizardCodes[wizardIndex] ?? ''
+  const currentContact = currentCode ? getSupplierContact(currentCode, matrix) : { email: '', cc: '' }
+  const currentLetter = {
+    to: currentContact.email,
+    cc: currentContact.cc,
+    subject: emailSubject,
+    body: buildFinalBody(),
+  }
+  const currentMailto = currentCode ? buildMailto(currentLetter) : { ok: false as const, reason: 'missing-to' as const, url: '' }
+
+  const startOutlookWizard = () => {
+    if (!params) return
+    if (selectedCodes.length === 0) {
+      setStatusMessage('⚠️ Выберите хотя бы одного поставщика.')
+      return
+    }
+    setWizardCodes([...selectedCodes])
+    setWizardIndex(0)
+    setOpenedCodes([])
+    setShowConfirmation(false)
+    setLastSentData(null)
+    setStatusMessage('')
+    setWizardActive(true)
+  }
+
   const handleSend = () => {
     if (!params) return
     if (selectedCodes.length === 0) {
@@ -68,14 +107,13 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
       return
     }
 
-    const finalBody = buildFinalBody()
-    const supplierNames = selectedCodes.join(', ')
-
     if (sendMode === 'outlook') {
-      setStatusMessage('⚠️ Мастер Outlook ещё не подключён.')
+      startOutlookWizard()
       return
     }
 
+    const finalBody = buildFinalBody()
+    const supplierNames = selectedCodes.join(', ')
     addLog({
       timestamp: new Date().toLocaleString('ru-RU'),
       fileName: params.fileName,
@@ -84,7 +122,6 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
       emailBody: finalBody,
       status: 'generated',
     })
-
     const text = selectedCodes
       .map((code) => {
         const contact = getSupplierContact(code, matrix)
@@ -99,13 +136,77 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
     navigator.clipboard.writeText(text).then(() => {
       setStatusMessage(`✅ Письма сгенерированы (${selectedCodes.length} шт.). Текст скопирован в буфер обмена.`)
     })
-
     setLastSentData({
       suppliers: supplierNames,
       count: selectedCodes.length,
       timestamp: new Date().toLocaleString('ru-RU'),
     })
     setShowConfirmation(true)
+  }
+
+  const openCurrentMailto = () => {
+    if (!currentMailto.ok) {
+      if (currentMailto.reason === 'too-long') {
+        navigator.clipboard.writeText(formatClipboardLetter(currentLetter)).then(() => {
+          setStatusMessage('⚠️ Ссылка mailto слишком длинная. Текст письма скопирован в буфер обмена.')
+        })
+      }
+      return
+    }
+    try {
+      window.location.assign(currentMailto.url)
+      setOpenedCodes((prev) => (prev.includes(currentCode) ? prev : [...prev, currentCode]))
+      setStatusMessage(`✅ Письмо для ${currentCode} открыто в Outlook.`)
+    } catch {
+      setStatusMessage('⚠️ Не удалось открыть Outlook. Попробуйте ещё раз.')
+    }
+  }
+
+  const finishWizard = () => {
+    if (!params) return
+    setWizardActive(false)
+    if (openedCodes.length === 0) {
+      setShowConfirmation(false)
+      setLastSentData(null)
+      setStatusMessage('⚠️ Ни одно письмо не было открыто в Outlook.')
+      return
+    }
+    const finalBody = buildFinalBody()
+    addLog({
+      timestamp: new Date().toLocaleString('ru-RU'),
+      fileName: params.fileName,
+      params: { ...params },
+      selectedSuppliers: [...openedCodes],
+      emailBody: finalBody,
+      status: 'generated',
+    })
+    setLastSentData({
+      suppliers: openedCodes.join(', '),
+      count: openedCodes.length,
+      timestamp: new Date().toLocaleString('ru-RU'),
+    })
+    setShowConfirmation(true)
+    setStatusMessage('')
+  }
+
+  const goNext = () => {
+    if (wizardIndex >= wizardCodes.length - 1) {
+      finishWizard()
+      return
+    }
+    setWizardIndex((i) => i + 1)
+    setStatusMessage('')
+  }
+
+  const handleNewRequest = () => {
+    setWizardActive(false)
+    setWizardIndex(0)
+    setOpenedCodes([])
+    setWizardCodes([])
+    setShowConfirmation(false)
+    setStatusMessage('')
+    setLastSentData(null)
+    resetRfq()
   }
 
   if (!params) return null
@@ -177,7 +278,7 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
         <button
           type="button"
           onClick={handleSend}
-          disabled={isProcessing || selectedCodes.length === 0}
+          disabled={isProcessing || selectedCodes.length === 0 || wizardActive}
           className="rounded-md bg-green-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-green-700 transition disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
         >
           {sendMode === 'outlook' ? '📧 Открыть письмо в Outlook' : '📨 Отправить запросы'}
@@ -188,6 +289,52 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
             : '⚠️ Выберите хотя бы одного поставщика'}
         </span>
       </div>
+
+      {wizardActive && (
+        <div className="rounded-md border border-blue-200 bg-blue-50 p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-[#0f172a]">
+            Письмо {wizardIndex + 1} из {wizardCodes.length}
+          </h3>
+          <p className="text-sm text-gray-700">Поставщик: {currentCode}</p>
+          <p className="text-sm text-gray-700">Кому: {currentContact.email || '—'}</p>
+          {currentContact.cc ? (
+            <p className="text-sm text-gray-700">Копия: {currentContact.cc}</p>
+          ) : null}
+          <p className="text-sm text-gray-700">Тема: {emailSubject}</p>
+          <pre className="whitespace-pre-wrap rounded bg-white border border-blue-100 px-3 py-2 text-xs text-gray-700 max-h-40 overflow-y-auto">
+            {currentLetter.body}
+          </pre>
+          {!currentContact.email && (
+            <p className="text-sm text-amber-800">
+              ⚠️ Для этого поставщика не указан email. Нажмите «Следующее», чтобы пропустить.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openCurrentMailto}
+              disabled={!currentContact.email}
+              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Открыть в Outlook
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
+            >
+              Следующее
+            </button>
+            <button
+              type="button"
+              onClick={finishWizard}
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
+            >
+              Завершить
+            </button>
+          </div>
+        </div>
+      )}
 
       {statusMessage && !showConfirmation && (
         <div className={`rounded-md px-3 py-2 text-sm ${
@@ -201,10 +348,21 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
 
       {showConfirmation && lastSentData && (
         <div className="rounded-lg border border-green-200 bg-green-50 p-4 space-y-2">
-          <h3 className="text-base font-semibold text-green-800">✅ Письма подготовлены</h3>
-          <p className="text-sm text-green-700">
-            Письма подготовлены для поставщиков: {lastSentData.suppliers}.
-          </p>
+          {sendMode === 'outlook' ? (
+            <>
+              <h3 className="text-base font-semibold text-green-800">✅ Письма открыты в Outlook</h3>
+              <p className="text-sm text-green-700">
+                Письма открыты в Outlook для: {lastSentData.suppliers}.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className="text-base font-semibold text-green-800">✅ Письма подготовлены</h3>
+              <p className="text-sm text-green-700">
+                Письма подготовлены для поставщиков: {lastSentData.suppliers}.
+              </p>
+            </>
+          )}
           <div className="text-xs text-green-600 space-y-1">
             <p>Дата и время: {lastSentData.timestamp}</p>
             <p>
@@ -215,7 +373,7 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
           </div>
           <button
             type="button"
-            onClick={() => { resetRfq(); setShowConfirmation(false); setStatusMessage('') }}
+            onClick={handleNewRequest}
             className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 transition mt-1"
           >
             🔄 Новый запрос
