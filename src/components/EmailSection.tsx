@@ -257,7 +257,8 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
         <button
           type="button"
           onClick={() => setSendMode('generate')}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+          disabled={wizardActive}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
             sendMode === 'generate' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
           }`}
         >
@@ -266,7 +267,8 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
         <button
           type="button"
           onClick={() => setSendMode('outlook')}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+          disabled={wizardActive}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
             sendMode === 'outlook' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
           }`}
         >
