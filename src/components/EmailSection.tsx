@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
 import { getSupplierContact } from '../lib/supplierMatcher'
+import { formatClipboardLetter } from '../lib/mailto'
 
 export default function EmailSection() {
   const {
@@ -67,14 +68,13 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
       return
     }
 
-    const missing = selectedCodes.filter((c) => !getSupplierContact(c, matrix).email)
-    if (missing.length > 0 && sendMode === 'smtp') {
-      setStatusMessage(`⚠️ Для поставщика ${missing.join(', ')} не указан email. Проверьте файл правил.`)
-      return
-    }
-
     const finalBody = buildFinalBody()
     const supplierNames = selectedCodes.join(', ')
+
+    if (sendMode === 'outlook') {
+      setStatusMessage('⚠️ Мастер Outlook ещё не подключён.')
+      return
+    }
 
     addLog({
       timestamp: new Date().toLocaleString('ru-RU'),
@@ -82,22 +82,23 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
       params: { ...params },
       selectedSuppliers: selectedCodes,
       emailBody: finalBody,
-      status: sendMode === 'smtp' ? 'sent' : 'generated',
+      status: 'generated',
     })
 
-    if (sendMode === 'smtp') {
-      setStatusMessage(`✅ Запросы отправлены поставщикам: ${supplierNames}`)
-    } else {
-      const text = selectedCodes
-        .map((code) => {
-          const contact = getSupplierContact(code, matrix)
-          return `Кому: ${contact.email || '—'}\n${contact.cc ? `Копия: ${contact.cc}\n` : ''}Тема: ${emailSubject}\n\n${finalBody}`
+    const text = selectedCodes
+      .map((code) => {
+        const contact = getSupplierContact(code, matrix)
+        return formatClipboardLetter({
+          to: contact.email,
+          cc: contact.cc,
+          subject: emailSubject,
+          body: finalBody,
         })
-        .join('\n\n---\n\n')
-      navigator.clipboard.writeText(text).then(() => {
-        setStatusMessage(`✅ Письма сгенерированы (${selectedCodes.length} шт.). Текст скопирован в буфер обмена.`)
       })
-    }
+      .join('\n\n---\n\n')
+    navigator.clipboard.writeText(text).then(() => {
+      setStatusMessage(`✅ Письма сгенерированы (${selectedCodes.length} шт.). Текст скопирован в буфер обмена.`)
+    })
 
     setLastSentData({
       suppliers: supplierNames,
@@ -163,12 +164,12 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
         </button>
         <button
           type="button"
-          onClick={() => setSendMode('smtp')}
+          onClick={() => setSendMode('outlook')}
           className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-            sendMode === 'smtp' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            sendMode === 'outlook' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
           }`}
         >
-          Отправить по SMTP
+          Открыть в Outlook
         </button>
       </div>
 
@@ -179,7 +180,7 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
           disabled={isProcessing || selectedCodes.length === 0}
           className="rounded-md bg-green-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-green-700 transition disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
         >
-          📨 Отправить запросы
+          {sendMode === 'outlook' ? '📧 Открыть письмо в Outlook' : '📨 Отправить запросы'}
         </button>
         <span className="text-xs text-gray-400">
           {selectedCodes.length > 0
@@ -200,9 +201,9 @@ ${params.isComplex ? '- Сложная плата (IPC Class 3 / узкая ма
 
       {showConfirmation && lastSentData && (
         <div className="rounded-lg border border-green-200 bg-green-50 p-4 space-y-2">
-          <h3 className="text-base font-semibold text-green-800">✅ Запросы отправлены</h3>
+          <h3 className="text-base font-semibold text-green-800">✅ Письма подготовлены</h3>
           <p className="text-sm text-green-700">
-            Запросы успешно отправлены поставщикам: {lastSentData.suppliers}.
+            Письма подготовлены для поставщиков: {lastSentData.suppliers}.
           </p>
           <div className="text-xs text-green-600 space-y-1">
             <p>Дата и время: {lastSentData.timestamp}</p>
