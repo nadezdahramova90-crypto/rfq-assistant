@@ -106,4 +106,4 @@ export interface SmtpConfig {
 }
 
 /** Режим отправки */
-export type SendMode = 'smtp' | 'generate'
+export type SendMode = 'generate' | 'outlook'
