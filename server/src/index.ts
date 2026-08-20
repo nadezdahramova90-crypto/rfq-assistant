@@ -4,6 +4,8 @@ import { cors } from 'hono/cors'
 import { runMigrations } from './migrate.js'
 import { seedMatrixIfEmpty } from './seed.js'
 import { authRoutes } from './routes/auth.js'
+import { matrixRoutes } from './routes/matrix.js'
+import { rfqLogRoutes } from './routes/rfqLogs.js'
 
 const app = new Hono()
 
@@ -16,6 +18,8 @@ app.use(
 )
 
 app.route('/api/auth', authRoutes)
+app.route('/api/matrix', matrixRoutes)
+app.route('/api/rfq-logs', rfqLogRoutes)
 app.get('/api/health', (c) => c.json({ ok: true }))
 
 await runMigrations()
