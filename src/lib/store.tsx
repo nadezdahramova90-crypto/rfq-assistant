@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { RFQParams, RuleMatrix, Supplier, LogEntry, SendMode } from './types'
 import { matchSuppliers, DEFAULT_MATRIX, type MatchResultExtended } from './supplierMatcher'
+import { buildDefaultEmailBody } from './emailTemplate'
 
 /* ------------------------------------------------------- */
 /* Тип контекста */
@@ -80,6 +81,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setParams = (p: RFQParams | null) => {
     setParamsState(p)
     setEmailSubject(p ? `RFQ: ${p.fileName}` : '')
+    setEmailBody(p ? buildDefaultEmailBody(p) : '')
     setManualCodes([])
     if (p) {
       const mr = matchSuppliers(p, matrix)

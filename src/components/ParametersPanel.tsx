@@ -19,8 +19,11 @@ export default function ParametersPanel() {
   if (Math.abs(params.thickness - 1.5) < 0.1) {
     hints.push('ℹ️ Толщина 1.5 мм — ZXH будет исключён из списка (они делают 1.6 мм).')
   }
-  if (params.isComplex) {
-    hints.push('ℹ️ Сложная плата (IPC Class 3). Добавлены высокотехнологичные заводы.')
+  if (params.isIpcClass3) {
+    hints.push('ℹ️ IPC Class 3. Добавлены высокотехнологичные заводы.')
+  }
+  if (params.isSolderMask01) {
+    hints.push('ℹ️ Min solder mask 0.1. Учтена узкая маска.')
   }
   if (
     (params.material.toLowerCase() === 'алюминий' || params.material.toLowerCase() === 'al') &&
@@ -144,8 +147,13 @@ export default function ParametersPanel() {
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={params.isComplex}
-                onChange={(e) => update({ isComplex: e.target.checked })}
+                checked={Boolean(params.isIpcClass3)}
+                onChange={(e) =>
+                  update({
+                    isIpcClass3: e.target.checked,
+                    isComplex: e.target.checked || Boolean(params.isSolderMask01),
+                  })
+                }
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-sm text-gray-700">IPC Class 3</span>
@@ -153,13 +161,18 @@ export default function ParametersPanel() {
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={params.isComplex}
-                onChange={(e) => update({ isComplex: e.target.checked })}
+                checked={Boolean(params.isSolderMask01)}
+                onChange={(e) =>
+                  update({
+                    isSolderMask01: e.target.checked,
+                    isComplex: Boolean(params.isIpcClass3) || e.target.checked,
+                  })
+                }
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-sm text-gray-700">Min solder mask 0.1</span>
             </label>
-            <p className="text-xs text-gray-400">Любой чекбокс = сложная плата</p>
+            <p className="text-xs text-gray-400">Можно выбрать оба, один или ни одного</p>
           </div>
         </div>
       </div>

@@ -43,6 +43,13 @@ export function parseMatrixFromPath(filePath: string): RuleMatrix {
   return parseMatrixWorkbook(wb)
 }
 
+function headerIndex(header: (string | number)[], predicates: ((h: string) => boolean)[]): number {
+  return header.findIndex((cell) => {
+    const h = String(cell ?? '').toLowerCase().trim()
+    return predicates.some((fn) => fn(h))
+  })
+}
+
 function parseSuppliers(
   contactsSheet: XLSX.WorkSheet | null,
   suppliersSheet: XLSX.WorkSheet | null,
@@ -55,18 +62,27 @@ function parseSuppliers(
       header: 1,
       defval: '',
     })
+    const header = rows[0] ?? []
+    const codeIdx = Math.max(0, headerIndex(header, [(h) => h.includes('постав') || h.includes('code') || h.includes('завод')]))
+    const emailIdx = headerIndex(header, [(h) => (h.includes('email') || h.includes('почт')) && !h.includes('копи') && !h.includes('cc')])
+    const ccIdx = headerIndex(header, [(h) => h.includes('копи') || h.includes('cc')])
+    const contactIdx = headerIndex(header, [(h) => h.includes('контакт') || h.includes('лицо') || h.includes('contact') || h.includes('name')])
+    const emailCol = emailIdx >= 0 ? emailIdx : 1
+    const ccCol = ccIdx >= 0 ? ccIdx : 2
+    const contactCol = contactIdx >= 0 ? contactIdx : 3
+
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i]
       if (!row || row.length < 2) continue
-      const code = String(row[0] ?? '').trim()
+      const code = String(row[codeIdx] ?? '').trim()
       if (!code || seen.has(code)) continue
       seen.add(code)
       suppliers.push({
         code,
         name: code,
-        email: String(row[1] ?? '').trim(),
-        cc: String(row[2] ?? '').trim(),
-        contact: String(row[3] ?? '').trim(),
+        email: String(row[emailCol] ?? '').trim(),
+        cc: String(row[ccCol] ?? '').trim(),
+        contact: String(row[contactCol] ?? '').trim(),
       })
     }
   }

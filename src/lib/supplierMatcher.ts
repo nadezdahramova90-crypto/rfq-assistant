@@ -28,9 +28,17 @@ export function matchSuppliers(params: RFQParams, matrix?: RuleMatrix | null): M
   const thick = params.thickness
   const areaVal = params.area
   const xout = params.xOut ? 'YES' : 'NO'
-  const isComplex = params.isComplex
+  const isIpcClass3 = Boolean(params.isIpcClass3)
+  const isSolderMask01 = Boolean(params.isSolderMask01)
+  const isComplex = isIpcClass3 || isSolderMask01 || Boolean(params.isComplex)
 
-  const complexity = isComplex ? 'Да (IPC3 + Solder mask)' : 'Нет'
+  const complexity = isIpcClass3 && isSolderMask01
+    ? 'Да (IPC3 + Solder mask)'
+    : isIpcClass3
+      ? 'Да (IPC3)'
+      : isSolderMask01
+        ? 'Да (Solder mask 0.1)'
+        : 'Нет'
 
   const matchedRules = src.rules.filter((r) => ruleMatches(r, mat, layersVal, thick, xout, areaVal, isComplex, complexity))
 
@@ -53,7 +61,7 @@ export function matchSuppliers(params: RFQParams, matrix?: RuleMatrix | null): M
     .map(([code, priority]) => ({ code, priority, checked: true, isManual: false }))
     .sort((a, b) => a.priority - b.priority)
 
-  const warnings = buildWarnings(params, mat, layersVal, isComplex, thick, xout, src.exceptions)
+  const warnings = buildWarnings(params, mat, layersVal, isComplex, thick, xout, src.exceptions, isIpcClass3, isSolderMask01)
   const emailInserts = buildEmailInserts(params, suppliers, src.exceptions)
 
   return { suppliers, warnings, emailInserts }
@@ -99,6 +107,8 @@ function buildWarnings(
   thick: number,
   xout: string,
   exceptions: Exception[],
+  isIpcClass3: boolean,
+  isSolderMask01: boolean,
 ): string[] {
   const warnings: string[] = []
 
@@ -112,8 +122,11 @@ function buildWarnings(
   if (mat === 'AL' && layersVal === 1) {
     warnings.push('ℹ️ Алюминиевая плата, 1 слой. Рекомендуем XJY (добавьте +5 дней к сроку).')
   }
-  if (isComplex) {
-    warnings.push('ℹ️ Сложная плата (IPC Class 3). Добавлены высокотехнологичные заводы.')
+  if (isIpcClass3) {
+    warnings.push('ℹ️ IPC Class 3. Добавлены высокотехнологичные заводы.')
+  }
+  if (isSolderMask01) {
+    warnings.push('ℹ️ Min solder mask 0.1. Учтена узкая маска.')
   }
   if (Math.abs(thick - 1.5) < 0.1) {
     warnings.push('ℹ️ Толщина 1.5 мм — ZXH исключён (они делают 1.6 мм).')
@@ -169,8 +182,12 @@ function matchesExceptionCondition(exc: Exception, params: RFQParams): boolean {
 export function getSupplierContact(
   code: string,
   matrix?: RuleMatrix | null,
-): { email: string; cc: string } {
+): { email: string; cc: string; contact: string } {
   const src = matrix ?? DEFAULT_MATRIX
   const supplier = src.suppliers.find((s) => s.code === code)
-  return { email: supplier?.email ?? '', cc: supplier?.cc ?? '' }
+  return {
+    email: supplier?.email ?? '',
+    cc: supplier?.cc ?? '',
+    contact: supplier?.contact ?? '',
+  }
 }

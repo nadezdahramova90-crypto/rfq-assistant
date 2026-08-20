@@ -14,7 +14,11 @@ export interface RFQParams {
   layers: number
   /** Толщина платы в мм */
   thickness: number
-  /** Сложная плата (IPC Class 3 / узкая маска) */
+  /** IPC Class 3 */
+  isIpcClass3: boolean
+  /** Min solder mask 0.1 */
+  isSolderMask01: boolean
+  /** Сложная плата (любой из флагов сложности) */
   isComplex: boolean
   /** Площадь в кв.м */
   area: number
@@ -106,4 +110,4 @@ export interface SmtpConfig {
 }
 
 /** Режим отправки */
-export type SendMode = 'smtp' | 'generate'
+export type SendMode = 'generate' | 'outlook'

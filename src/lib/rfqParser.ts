@@ -139,7 +139,8 @@ function extractParamsFromFields(
     fileLabel,
   ].filter(Boolean)
   const notesRaw = notesParts.join('; ') || collectNotesFromRows(rows)
-  const isComplex = detectComplexity(notesRaw, rows)
+  const isIpcClass3 = detectIpcClass3(notesRaw, rows)
+  const isSolderMask01 = detectSolderMask01(notesRaw, rows)
 
   return {
     fileName,
@@ -147,7 +148,9 @@ function extractParamsFromFields(
     material: normalizeMaterial(pcbMaterial, rows),
     layers: clampLayers(layers),
     thickness,
-    isComplex,
+    isIpcClass3,
+    isSolderMask01,
+    isComplex: isIpcClass3 || isSolderMask01,
     area,
     xOut,
     notesRaw,
@@ -195,13 +198,19 @@ function parseXOut(raw: string): boolean | null {
   return null
 }
 
-function detectComplexity(notesRaw: string, rows: (string | number | undefined)[][]): boolean {
+function detectIpcClass3(notesRaw: string, rows: (string | number | undefined)[][]): boolean {
   const text = (notesRaw + '\n' + rows.flat().join(' ')).toLowerCase()
   return (
     text.includes('ipc class 3') ||
     text.includes('ipc3') ||
     text.includes('class 3') ||
-    text.includes('class iii') ||
+    text.includes('class iii')
+  )
+}
+
+function detectSolderMask01(notesRaw: string, rows: (string | number | undefined)[][]): boolean {
+  const text = (notesRaw + '\n' + rows.flat().join(' ')).toLowerCase()
+  return (
     text.includes('min solder mask') ||
     text.includes('solder mask 0.1') ||
     text.includes('узкая маска')

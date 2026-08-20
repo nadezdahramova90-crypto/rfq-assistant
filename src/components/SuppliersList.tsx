@@ -17,7 +17,7 @@ export default function SuppliersList() {
     if (params) {
       setSelectedCodes(suppliers.map((s) => s.code))
     }
-  }, [params?.fileName, params?.layers, params?.thickness, params?.material, params?.isComplex, params?.xOut, params?.area, params?.orderType])
+  }, [params?.fileName, params?.layers, params?.thickness, params?.material, params?.isComplex, params?.isIpcClass3, params?.isSolderMask01, params?.xOut, params?.area, params?.orderType])
 
   const allCodes = [...suppliers.map((s) => s.code), ...manualCodes]
 
@@ -89,6 +89,7 @@ export default function SuppliersList() {
               <th className="pb-2 pr-4">Приоритет</th>
               <th className="pb-2 pr-4">Поставщик</th>
               <th className="pb-2 pr-4 hidden sm:table-cell">Email</th>
+              <th className="pb-2 pr-4 hidden md:table-cell">Контакт</th>
               <th className="pb-2">Особенности</th>
             </tr>
           </thead>
@@ -120,6 +121,9 @@ export default function SuppliersList() {
                   <td className="py-2.5 pr-4 font-medium text-[#0f172a]">{item.code}</td>
                   <td className="py-2.5 pr-4 text-gray-400 hidden sm:table-cell">
                     {supplierInfo?.email || '—'}
+                  </td>
+                  <td className="py-2.5 pr-4 text-gray-500 hidden md:table-cell">
+                    {supplierInfo?.contact || '—'}
                   </td>
                   <td className="py-2.5 text-xs">
                     {feat ? (
