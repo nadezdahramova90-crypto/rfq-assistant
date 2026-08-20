@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { query } from './db.js'
+import { query, withClient } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -18,8 +18,17 @@ export async function runMigrations(): Promise<void> {
     const { rows } = await query<{ id: string }>('SELECT id FROM schema_migrations WHERE id = $1', [file])
     if (rows.length) continue
     const sql = fs.readFileSync(path.join(dir, file), 'utf8')
-    await query(sql)
-    await query('INSERT INTO schema_migrations (id) VALUES ($1)', [file])
+    await withClient(async (client) => {
+      await client.query('BEGIN')
+      try {
+        await client.query(sql)
+        await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [file])
+        await client.query('COMMIT')
+      } catch (err) {
+        await client.query('ROLLBACK')
+        throw err
+      }
+    })
     console.log(`applied ${file}`)
   }
 }

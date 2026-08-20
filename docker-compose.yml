@@ -2,13 +2,17 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: azpp
-      POSTGRES_PASSWORD: azpp
-      POSTGRES_DB: azpp
+      POSTGRES_USER: ${POSTGRES_USER:-azpp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-azpp}
+      POSTGRES_DB: ${POSTGRES_DB:-azpp}
     volumes:
       - azpp_pg:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   api:
@@ -16,13 +20,13 @@ services:
       context: .
       dockerfile: server/Dockerfile
     environment:
-      DATABASE_URL: postgresql://azpp:azpp@postgres:5432/azpp
-      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://azpp:azpp@postgres:5432/azpp}
       CORS_ORIGIN: http://localhost:8080
       NODE_ENV: production
       PORT: 3000
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   app:
