@@ -81,6 +81,7 @@ interface AppState {
   addLog: (entry: LogEntry) => void
   loadLogs: () => Promise<void>
   logsLoading: boolean
+  logError: string
 
   isProcessing: boolean
   setIsProcessing: (v: boolean) => void
@@ -111,6 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [sendMode, setSendMode] = useState<SendMode>('generate')
   const [log, setLog] = useState<LogEntry[]>([])
   const [logsLoading, setLogsLoading] = useState(false)
+  const [logError, setLogError] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
 
   const allSuppliers: Supplier[] = matrix?.suppliers ?? []
@@ -167,10 +169,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loadLogs = useCallback(async () => {
     setLogsLoading(true)
+    setLogError('')
     try {
       const data = await apiJson<{ logs: ApiLogRow[] }>('/rfq-logs')
       setLog(data.logs.map(mapApiLog))
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Неизвестная ошибка'
+      setLogError(`Не удалось загрузить лог: ${msg}`)
       console.warn('Не удалось загрузить логи RFQ:', err)
     } finally {
       setLogsLoading(false)
@@ -179,6 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addLog = (entry: LogEntry) => {
     setLog((prev) => [entry, ...prev])
+    setLogError('')
     apiJson<{ id: string }>('/rfq-logs', {
       method: 'POST',
       body: JSON.stringify({
@@ -191,6 +197,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         errorMessage: entry.errorMessage,
       }),
     }).catch((err) => {
+      const msg = err instanceof Error ? err.message : 'Неизвестная ошибка'
+      setLogError(`Не удалось сохранить запись лога: ${msg}`)
       console.warn('Не удалось сохранить запись лога:', err)
     })
   }
@@ -237,6 +245,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addLog,
     loadLogs,
     logsLoading,
+    logError,
     isProcessing,
     setIsProcessing,
     resetRfq,

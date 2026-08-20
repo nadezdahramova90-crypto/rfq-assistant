@@ -5,15 +5,15 @@ import { useApp } from '../lib/store'
  * Лог действий (раскрывающийся), данные с сервера.
  */
 export default function LogPanel() {
-  const { log, loadLogs, logsLoading } = useApp()
+  const { log, loadLogs, logsLoading, logError } = useApp()
 
   useEffect(() => {
     loadLogs()
   }, [loadLogs])
 
-  if (logsLoading && log.length === 0) return null
+  if (logsLoading && log.length === 0 && !logError) return null
 
-  if (log.length === 0) return null
+  if (log.length === 0 && !logError) return null
 
   return (
     <details className="rounded-lg border border-gray-200 bg-white" open>
@@ -30,6 +30,9 @@ export default function LogPanel() {
           {logsLoading ? '⏳' : '↻ Обновить'}
         </button>
       </summary>
+      {logError ? (
+        <p className="px-4 pb-2 text-xs text-amber-700">{logError}</p>
+      ) : null}
       <div className="max-h-60 overflow-y-auto px-4 pb-3 space-y-1">
         {log.map((entry, i) => {
           const isRfq = entry.params?.fileName
