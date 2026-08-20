@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: azpp
+      POSTGRES_PASSWORD: azpp
+      POSTGRES_DB: azpp
+    volumes:
+      - azpp_pg:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  app:
+    build: .
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  azpp_pg:
