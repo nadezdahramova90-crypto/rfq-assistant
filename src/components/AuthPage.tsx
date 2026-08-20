@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
 import { APP_NAME } from '../lib/appConfig'
-import { hasRegisteredUsers } from '../lib/authStorage'
 
 type AuthMode = 'login' | 'register' | 'reset'
 
@@ -9,8 +8,7 @@ function getInitialMode(): AuthMode {
   if (typeof window === 'undefined') return 'login'
   if (window.location.hash === '#register') return 'register'
   if (window.location.hash === '#reset') return 'reset'
-  if (window.location.hash === '#login') return 'login'
-  return hasRegisteredUsers() ? 'login' : 'register'
+  return 'login'
 }
 
 function modeToHash(mode: AuthMode): string {
@@ -89,12 +87,6 @@ export default function AuthPage() {
 
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          {!hasRegisteredUsers() && mode === 'register' && (
-            <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800 border border-blue-100">
-              Это первый запуск. Создайте учётную запись, чтобы войти в систему.
-            </p>
-          )}
-
           {mode === 'reset' && (
             <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 border border-amber-100">
               Укажите email и имя из регистрации, затем задайте новый пароль.
@@ -278,7 +270,7 @@ export default function AuthPage() {
       </main>
 
       <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-400">
-        {APP_NAME}. Учётные записи хранятся локально в браузере.
+        {APP_NAME}. Учётные записи хранятся на сервере.
       </footer>
     </div>
   )

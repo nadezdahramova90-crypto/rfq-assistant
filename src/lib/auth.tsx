@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import {
-  clearSession,
+  fetchCurrentUser,
   getSession,
   loginUser,
+  logoutUser,
   registerUser,
   resetPassword as resetPasswordUser,
   type AuthSession,
@@ -11,10 +12,11 @@ import {
 interface AuthState {
   user: AuthSession | null
   isLoading: boolean
+  isInitializing: boolean
   login: (email: string, password: string) => Promise<void>
   register: (email: string, name: string, password: string) => Promise<void>
   resetPassword: (email: string, name: string, password: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -22,6 +24,21 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthSession | null>(() => getSession())
   const [isLoading, setIsLoading] = useState(false)
+  const [isInitializing, setIsInitializing] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCurrentUser()
+      .then((session) => {
+        if (!cancelled) setUser(session)
+      })
+      .finally(() => {
+        if (!cancelled) setIsInitializing(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const login = async (email: string, password: string) => {
     setIsLoading(true)
@@ -53,13 +70,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const logout = () => {
-    clearSession()
+  const logout = async () => {
+    await logoutUser()
     setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, resetPassword, logout }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, isInitializing, login, register, resetPassword, logout }}
+    >
       {children}
     </AuthContext.Provider>
   )

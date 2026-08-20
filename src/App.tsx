@@ -58,7 +58,14 @@ function NewRequestButton() {
 }
 
 function MainApp() {
-  const { user } = useAuth()
+  const { user, isInitializing } = useAuth()
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center text-sm text-gray-500">
+        Загрузка…
+      </div>
+    )
+  }
   if (!user) return <AuthPage />
 
   return (
@@ -74,7 +81,7 @@ function MainApp() {
           <LogPanel />
         </main>
         <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-400">
-          {APP_NAME}. Данные закупок хранятся в памяти сессии, учётные записи — локально в браузере.
+          {APP_NAME}. Данные закупок хранятся в памяти сессии, учётные записи — на сервере.
         </footer>
       </div>
     </AppProvider>
