@@ -114,7 +114,7 @@ async function replaceMatrixWithClient(matrix: RuleMatrixDto, client: pg.PoolCli
         const supplierCode = rule.supplierCodes[index]
         const supplierId = codeToId.get(supplierCode)
         if (!supplierId) {
-          throw new Error(`Unknown supplier code: ${supplierCode}`)
+          throw new Error(`Неизвестный код поставщика: ${supplierCode}`)
         }
         await client.query(
           `INSERT INTO supplier_rules (
