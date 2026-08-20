@@ -1,28 +1,42 @@
+import { useEffect } from 'react'
 import { useApp } from '../lib/store'
 
 /**
- * Лог действий сессии (раскрывающийся).
+ * Лог действий (раскрывающийся), данные с сервера.
  */
 export default function LogPanel() {
-  const { log } = useApp()
+  const { log, loadLogs, logsLoading } = useApp()
+
+  useEffect(() => {
+    loadLogs()
+  }, [loadLogs])
+
+  if (logsLoading && log.length === 0) return null
 
   if (log.length === 0) return null
 
   return (
-    <details className="rounded-lg border border-gray-200 bg-white">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#0f172a] hover:text-blue-600">
-        📋 Лог действий ({log.length} записей)
+    <details className="rounded-lg border border-gray-200 bg-white" open>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#0f172a] hover:text-blue-600 flex items-center justify-between">
+        <span>📋 Лог действий ({log.length} записей)</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault()
+            loadLogs()
+          }}
+          className="ml-2 rounded border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-600 hover:bg-gray-50"
+        >
+          {logsLoading ? '⏳' : '↻ Обновить'}
+        </button>
       </summary>
       <div className="max-h-60 overflow-y-auto px-4 pb-3 space-y-1">
         {log.map((entry, i) => {
-          const isRules = entry.fileName && !entry.params?.fileName
           const isRfq = entry.params?.fileName
           const isSend = entry.selectedSuppliers.length > 0
 
           let actionText = ''
-          if (isRules && !isRfq && !isSend) {
-            actionText = `Загружены правила: ${entry.fileName}`
-          } else if (isRfq && !isSend) {
+          if (isRfq && !isSend) {
             actionText = `Загружен RFQ: ${entry.fileName}`
           } else if (isSend) {
             actionText = `Отправлены запросы (${entry.selectedSuppliers.length} писем): ${entry.selectedSuppliers.join(', ')}`

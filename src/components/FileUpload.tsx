@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../lib/store'
 import { parseRFQFile } from '../lib/rfqParser'
-import { parseMatrixFile } from '../lib/matrixParser'
+import { apiJson } from '../lib/api'
+import type { RuleMatrix } from '../lib/types'
+
+type MatrixImportResponse = {
+  matrix: RuleMatrix
+  summary: { suppliers: number; rules: number; exceptions: number }
+}
 
 /**
  * Шаг 1: загрузка матрицы правил
@@ -17,6 +23,7 @@ export default function FileUpload() {
     setMatrixStats,
     matrixError,
     setMatrixError,
+    matrixLoading,
     rfqFileName,
     setRfqFileName,
     params,
@@ -32,6 +39,7 @@ export default function FileUpload() {
   const [rulesFileSelected, setRulesFileSelected] = useState<File | null>(null)
   const [rfqFileSelected, setRfqFileSelected] = useState<File | null>(null)
   const [rfqError, setRfqError] = useState('')
+  const [rulesUploading, setRulesUploading] = useState(false)
 
   /* ---- Шаг 1: Правила ---- */
   const handleRulesSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,22 +55,23 @@ export default function FileUpload() {
     if (!rulesFileSelected) return
     setMatrixError('')
     setMatrixStats('')
+    setRulesUploading(true)
     try {
-      const result = await parseMatrixFile(rulesFileSelected)
-      setMatrix(result)
-      setMatrixStats(
-        `✅ Правила загружены. Найдено ${result.rules.length} правил, ${result.suppliers.length} поставщиков, ${result.exceptions.length} исключений.`,
-      )
-      addLog({
-        timestamp: new Date().toLocaleString('ru-RU'),
-        fileName: rulesFileSelected.name,
-        params: null as any,
-        selectedSuppliers: [],
-        emailBody: '',
-        status: 'generated',
+      const formData = new FormData()
+      formData.append('file', rulesFileSelected)
+      const result = await apiJson<MatrixImportResponse>('/matrix/import', {
+        method: 'POST',
+        body: formData,
       })
+      setMatrix(result.matrix)
+      const s = result.summary
+      setMatrixStats(
+        `✅ Правила загружены. Найдено ${s.rules} правил, ${s.suppliers} поставщиков, ${s.exceptions} исключений.`,
+      )
     } catch (err) {
-      setMatrixError(`❌ Ошибка: ${(err as Error).message}`)
+      setMatrixError(`❌ Ошибка загрузки матрицы: ${(err as Error).message}`)
+    } finally {
+      setRulesUploading(false)
     }
   }
 
@@ -107,7 +116,7 @@ export default function FileUpload() {
         </h2>
         <p className="text-xs text-gray-500">
           Загрузите Excel-файл с матрицей поставщиков, контактами и исключениями.
-          Это нужно сделать один раз при первом использовании или при изменении правил.
+          Матрица хранится на сервере и общая для всех пользователей.
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -127,18 +136,21 @@ export default function FileUpload() {
           <button
             type="button"
             onClick={handleRulesUpload}
-            disabled={!rulesFileSelected}
+            disabled={!rulesFileSelected || rulesUploading}
             className="rounded-md bg-[#0f172a] px-5 py-2 text-sm text-white hover:bg-[#1e293b] transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Загрузить правила
+            {rulesUploading ? '⏳ Загрузка…' : 'Загрузить правила'}
           </button>
-          {matrix && (
+          {matrix && !matrixLoading && (
             <span className="inline-flex items-center rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700">
               ✅ Загружено
             </span>
           )}
         </div>
 
+        {matrixLoading && (
+          <p className="text-sm text-gray-500">⏳ Загрузка матрицы с сервера…</p>
+        )}
         {matrixStats && (
           <p className="text-sm text-green-700">{matrixStats}</p>
         )}
@@ -168,7 +180,8 @@ export default function FileUpload() {
           <button
             type="button"
             onClick={() => rfqInputRef.current?.click()}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 transition"
+            disabled={!matrix}
+            className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
             📁 Выберите RFQ-файл
           </button>
@@ -186,7 +199,7 @@ export default function FileUpload() {
           <button
             type="button"
             onClick={handleRfqProcess}
-            disabled={!rfqFileSelected || isProcessing}
+            disabled={!rfqFileSelected || isProcessing || !matrix}
             className="rounded-md bg-blue-600 px-5 py-2 text-sm text-white hover:bg-blue-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isProcessing ? '⏳ Обработка файла...' : 'Обработать RFQ'}
@@ -209,11 +222,9 @@ export default function FileUpload() {
         />
       </div>
 
-      {/* Подсказка — матрица уже загружена по умолчанию, можно заменить */}
-      {!rfqFileSelected && (
-        <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
-          ℹ️ Матрица правил загружена из встроенного файла. При необходимости вы можете загрузить
-          обновлённую версию на шаге 1.
+      {!matrix && !matrixLoading && matrixError && (
+        <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+          ⚠️ Матрица правил недоступна. Загрузите Excel-файл на шаге 1 или обратитесь к администратору.
         </div>
       )}
     </div>

@@ -1,7 +1,43 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  type ReactNode,
+} from 'react'
 import type { RFQParams, RuleMatrix, Supplier, LogEntry, SendMode } from './types'
-import { matchSuppliers, DEFAULT_MATRIX, type MatchResultExtended } from './supplierMatcher'
+import { matchSuppliers, type MatchResultExtended } from './supplierMatcher'
 import { buildDefaultEmailBody } from './emailTemplate'
+import { apiJson } from './api'
+
+type ApiLogRow = {
+  timestamp: string
+  fileName: string
+  params: Partial<RFQParams>
+  selectedSuppliers: string[]
+  emailBody: string
+  emailSubject?: string
+  status: string
+  errorMessage?: string
+}
+
+function mapApiLog(row: ApiLogRow): LogEntry {
+  return {
+    timestamp: row.timestamp,
+    fileName: row.fileName,
+    params: row.params as RFQParams,
+    selectedSuppliers: row.selectedSuppliers ?? [],
+    emailBody: row.emailBody ?? '',
+    emailSubject: row.emailSubject,
+    status: row.status as LogEntry['status'],
+    errorMessage: row.errorMessage,
+  }
+}
+
+function formatMatrixStats(matrix: RuleMatrix): string {
+  return `✅ Правила загружены. Найдено ${matrix.rules.length} правил, ${matrix.suppliers.length} поставщиков, ${matrix.exceptions.length} исключений.`
+}
 
 /* ------------------------------------------------------- */
 /* Тип контекста */
@@ -15,6 +51,7 @@ interface AppState {
   setMatrixStats: (s: string) => void
   matrixError: string
   setMatrixError: (s: string) => void
+  matrixLoading: boolean
 
   params: RFQParams | null
   setParams: (p: RFQParams | null) => void
@@ -42,6 +79,8 @@ interface AppState {
 
   log: LogEntry[]
   addLog: (entry: LogEntry) => void
+  loadLogs: () => Promise<void>
+  logsLoading: boolean
 
   isProcessing: boolean
   setIsProcessing: (v: boolean) => void
@@ -53,12 +92,11 @@ interface AppState {
 const AppContext = createContext<AppState | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [matrix, setMatrixState] = useState<RuleMatrix | null>(DEFAULT_MATRIX)
-  const [matrixFileName, setMatrixFileName] = useState('Матрица поставщиков и правила выбора.xlsx (встроенная)')
-  const [matrixStats, setMatrixStats] = useState(
-    `✅ Правила загружены. Найдено ${DEFAULT_MATRIX.rules.length} правил, ${DEFAULT_MATRIX.suppliers.length} поставщиков, ${DEFAULT_MATRIX.exceptions.length} исключений.`,
-  )
+  const [matrix, setMatrixState] = useState<RuleMatrix | null>(null)
+  const [matrixFileName, setMatrixFileName] = useState('')
+  const [matrixStats, setMatrixStats] = useState('')
   const [matrixError, setMatrixError] = useState('')
+  const [matrixLoading, setMatrixLoading] = useState(true)
   const [rfqFileName, setRfqFileName] = useState('')
   const [params, setParamsState] = useState<RFQParams | null>(null)
   const [matchResultExt, setMatchResultExt] = useState<MatchResultExtended>({
@@ -72,11 +110,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [emailBody, setEmailBody] = useState('')
   const [sendMode, setSendMode] = useState<SendMode>('generate')
   const [log, setLog] = useState<LogEntry[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
 
-  const allSuppliers: Supplier[] = matrix?.suppliers?.length
-    ? matrix.suppliers
-    : DEFAULT_MATRIX.suppliers
+  const allSuppliers: Supplier[] = matrix?.suppliers ?? []
+
+  useEffect(() => {
+    let cancelled = false
+    setMatrixLoading(true)
+    setMatrixError('')
+    apiJson<RuleMatrix>('/matrix')
+      .then((m) => {
+        if (cancelled) return
+        setMatrixState(m)
+        setMatrixFileName('Матрица из базы данных')
+        setMatrixStats(formatMatrixStats(m))
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setMatrixState(null)
+        setMatrixStats('')
+        const msg = err instanceof Error ? err.message : 'Неизвестная ошибка'
+        setMatrixError(`❌ Не удалось загрузить матрицу: ${msg}`)
+      })
+      .finally(() => {
+        if (!cancelled) setMatrixLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const setParams = (p: RFQParams | null) => {
     setParamsState(p)
@@ -95,7 +158,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setMatrix = (m: RuleMatrix | null) => {
     setMatrixState(m)
-    // Пересчитать подбор, если уже есть параметры RFQ
     if (params && m) {
       const mr = matchSuppliers(params, m)
       setMatchResultExt(mr)
@@ -103,8 +165,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const loadLogs = useCallback(async () => {
+    setLogsLoading(true)
+    try {
+      const data = await apiJson<{ logs: ApiLogRow[] }>('/rfq-logs')
+      setLog(data.logs.map(mapApiLog))
+    } catch (err) {
+      console.warn('Не удалось загрузить логи RFQ:', err)
+    } finally {
+      setLogsLoading(false)
+    }
+  }, [])
+
   const addLog = (entry: LogEntry) => {
     setLog((prev) => [entry, ...prev])
+    apiJson<{ id: string }>('/rfq-logs', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: entry.fileName,
+        params: entry.params,
+        selectedSuppliers: entry.selectedSuppliers,
+        emailBody: entry.emailBody,
+        emailSubject: entry.emailSubject ?? '',
+        status: entry.status,
+        errorMessage: entry.errorMessage,
+      }),
+    }).catch((err) => {
+      console.warn('Не удалось сохранить запись лога:', err)
+    })
   }
 
   const resetRfq = () => {
@@ -127,6 +215,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMatrixStats,
     matrixError,
     setMatrixError,
+    matrixLoading,
     rfqFileName,
     setRfqFileName,
     params,
@@ -146,6 +235,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSendMode,
     log,
     addLog,
+    loadLogs,
+    logsLoading,
     isProcessing,
     setIsProcessing,
     resetRfq,
@@ -161,9 +252,14 @@ export function useApp(): AppState {
 }
 
 export function useSystemStatus(): { color: string; text: string } {
-  const { matrix, params } = useApp()
-  const src = matrix ? matrix : null
-  if (params) return { color: '🟢', text: `Правила загружены, контакты: ${src?.suppliers?.length ?? 11} поставщиков` }
-  if (src) return { color: '🟢', text: `Правила загружены, контакты: ${src.suppliers.length} поставщиков` }
+  const { matrix, params, matrixLoading, matrixError } = useApp()
+  if (matrixLoading) return { color: '🟡', text: 'Загрузка матрицы…' }
+  if (matrixError) return { color: '🔴', text: 'Матрица недоступна' }
+  if (params && matrix) {
+    return { color: '🟢', text: `Правила загружены, контакты: ${matrix.suppliers.length} поставщиков` }
+  }
+  if (matrix) {
+    return { color: '🟢', text: `Правила загружены, контакты: ${matrix.suppliers.length} поставщиков` }
+  }
   return { color: '🟡', text: 'Правила не загружены' }
 }

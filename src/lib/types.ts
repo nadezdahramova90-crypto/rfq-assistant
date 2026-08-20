@@ -96,6 +96,7 @@ export interface LogEntry {
   params: RFQParams
   selectedSuppliers: string[]
   emailBody: string
+  emailSubject?: string
   status: 'sent' | 'generated' | 'error'
   errorMessage?: string
 }

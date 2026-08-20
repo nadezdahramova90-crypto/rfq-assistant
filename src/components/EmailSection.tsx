@@ -113,6 +113,7 @@ export default function EmailSection() {
       params: { ...params },
       selectedSuppliers: selectedCodes,
       emailBody: finalBody,
+      emailSubject,
       status: 'generated',
     })
     const text = selectedCodes
@@ -171,6 +172,7 @@ export default function EmailSection() {
       params: { ...params },
       selectedSuppliers: [...openedCodes],
       emailBody: finalBody,
+      emailSubject,
       status: 'generated',
     })
     setLastSentData({

@@ -81,7 +81,7 @@ function MainApp() {
           <LogPanel />
         </main>
         <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-400">
-          {APP_NAME}. Данные закупок хранятся в памяти сессии, учётные записи — на сервере.
+          {APP_NAME}. Матрица и логи RFQ — на сервере; параметры текущего запроса — в сессии браузера.
         </footer>
       </div>
     </AppProvider>
