@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.gitignore
+.worktrees
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+docs
+rfq
+data
+*.md
