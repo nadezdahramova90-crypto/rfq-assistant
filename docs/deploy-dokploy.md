@@ -2,6 +2,22 @@
 
 Стек из `docker-compose.yml`: три сервиса — **postgres**, **api**, **app**. Публичная точка входа — **app** (nginx отдаёт SPA и проксирует `/api/` на `api:3000`).
 
+## Окружения
+
+| Окружение | Ветка git | Домен | Compose в Dokploy |
+| --- | --- | --- | --- |
+| **production** | `main` | `purchasing.dokploy.gcexp.ru` | `purchasing` |
+| **development** | `dev` | `dev-purchasing.dokploy.gcexp.ru` | `purchasing-dev` |
+
+### Development (автоматический деплой)
+
+```powershell
+$env:DOKPLOY_API_KEY = '<ключ из Dokploy → Settings → API>'
+.\.superpowers\sdd\dokploy-deploy-dev.ps1
+```
+
+Скрипт создаёт окружение `development` в проекте purchasing, подключает GitHub-репозиторий `nadezdahramova90-crypto/rfq-assistant` (ветка `dev`), задаёт домен и запускает деплой.
+
 ## Чеклист
 
 1. **Проект** — в Dokploy создайте проект типа *Docker Compose*, укажите репозиторий и ветку (или загрузите `docker-compose.yml`).
