@@ -31,8 +31,8 @@ services:
 
   app:
     build: .
-    ports:
-      - "8080:80"
+    expose:
+      - "80"
     depends_on:
       - api
     restart: unless-stopped

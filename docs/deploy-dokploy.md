@@ -72,7 +72,9 @@ Postgres **не** публикует порт 5432 на хост — досту�
 ## Локальная отладка (для сравнения)
 
 ```powershell
-docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 ```
 
-Фронтенд: `http://localhost:8080`, API и Postgres только внутри сети compose. Dev-дефолты `azpp`/`azpp` подходят для локального запуска; для production задайте свои значения через env.
+Фронтенд: `http://localhost:8080`, API и Postgres только внутри сети compose.
+
+> В Dokploy у сервиса `app` **нет** проброса порта на хост — маршрутизация идёт через Traefik на внутренний `:80`. Dev-дефолты `azpp`/`azpp` подходят для локального запуска; для production задайте свои значения через env.

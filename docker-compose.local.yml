@@ -1,0 +1,5 @@
+# Локальный запуск: docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+services:
+  app:
+    ports:
+      - "8080:80"
